@@ -28,7 +28,7 @@ class User extends Authenticatable
         // The database removes the profile with the account; its files go with it.
         static::deleting(function (User $user): void {
             if ($helper = $user->helper) {
-                Storage::disk('local')->delete(array_filter([$helper->photo, $helper->letter]));
+                Storage::disk('local')->delete(array_filter([...array_values($helper->photos ?? []), $helper->letter]));
             }
         });
     }
@@ -40,7 +40,7 @@ class User extends Authenticatable
      */
     protected function casts(): array
     {
-        return ['password' => 'hashed', 'is_admin' => 'boolean', 'suspended_at' => 'datetime'];
+        return ['password' => 'hashed', 'is_admin' => 'boolean', 'is_super' => 'boolean', 'suspended_at' => 'datetime'];
     }
 
     public function isHelper(): bool

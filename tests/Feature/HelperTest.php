@@ -39,8 +39,18 @@ class HelperTest extends TestCase
             'salary' => 150000,
             'about' => 'Ninapenda watoto na ninapika vizuri.',
             'letter' => UploadedFile::fake()->create('barua.pdf', 200, 'application/pdf'),
-        ];
+            'photos' => [
+                'face' => UploadedFile::fake()->image('uso.jpg', 2000, 1500),
+                'body' => UploadedFile::fake()->image('mwili.jpg', 600, 900),
+                'other' => UploadedFile::fake()->image('nyingine.jpg', 600, 900),
+            ],
+        ] + self::FAMILY;
     }
+
+    private const FAMILY = [
+        'leader_name' => 'Ally Mussa', 'leader_title' => 'street_chair', 'leader_phone' => '0651 111 111',
+        'parent_name' => 'Mwanaidi Juma', 'parent_relation' => 'mother', 'parent_phone' => '0652222222',
+    ];
 
     /**
      * @param  array<string, mixed>  $attributes
@@ -50,9 +60,13 @@ class HelperTest extends TestCase
         $user = User::factory()->helper()->create(['name' => 'Neema Juma']);
         $helper = new Helper([
             'birth_year' => 1998, 'region' => 'Dar es Salaam', 'area' => 'Kinondoni', 'skills' => ['cooking'],
-            'experience' => 2, 'stay' => 'live_in',
+            'experience' => 2, 'stay' => 'live_in', 'leader_name' => 'Ally Mussa', 'leader_title' => 'street_chair',
+            'leader_phone' => '0651111111', 'parent_name' => 'Mwanaidi Juma', 'parent_relation' => 'mother', 'parent_phone' => '0652222222',
         ]);
-        $helper->forceFill($attributes + ['letter' => 'letters/barua.pdf', 'letter_status' => 'approved', 'checked_at' => now()]);
+        $helper->forceFill($attributes + [
+            'photos' => ['face' => 'photos/uso.jpg', 'body' => 'photos/mwili.jpg', 'other' => 'photos/nyingine.jpg'],
+            'letter' => 'letters/barua.pdf', 'letter_status' => 'approved', 'checked_at' => now(),
+        ]);
         $user->helper()->save($helper);
         Storage::disk('local')->put('letters/barua.pdf', '%PDF-1.4 barua');
 
@@ -63,14 +77,13 @@ class HelperTest extends TestCase
     {
         $user = User::factory()->helper()->create();
 
-        $this->actingAs($user)->put(route('profile.update'), $this->form([
-            'photo' => UploadedFile::fake()->image('picha.jpg', 2000, 1500),
-        ]))->assertRedirect(route('dashboard'));
+        $this->actingAs($user)->put(route('profile.update'), $this->form())->assertRedirect(route('dashboard'));
 
         $helper = $user->fresh()->helper;
         $this->assertSame('pending', $helper->letter_status);
-        Storage::disk('local')->assertExists([$helper->letter, $helper->photo]);
-        $this->assertSame(800, getimagesize(Storage::disk('local')->path($helper->photo))[0]);
+        $this->assertSame('0651111111', $helper->leader_phone);
+        Storage::disk('local')->assertExists([$helper->letter, ...array_values($helper->photos)]);
+        $this->assertSame(800, getimagesize(Storage::disk('local')->path($helper->photos['face']))[0]);
         $this->get(route('home'))->assertDontSee($user->name);
         $this->get(route('helpers.show', $helper))->assertOk()->assertSee('Wenye nyumba bado hawauoni wasifu wako');
         auth()->logout();
@@ -84,6 +97,35 @@ class HelperTest extends TestCase
         $this->actingAs($user)->put(route('profile.update'), $this->form(['letter' => null]))->assertSessionHasErrors('letter');
         $this->actingAs($user)->put(route('profile.update'), $this->form(['birth_year' => 2010]))->assertSessionHasErrors('birth_year');
         $this->assertNull($user->fresh()->helper);
+    }
+
+    public function test_three_photos_a_leader_and_a_parent_are_required(): void
+    {
+        $user = User::factory()->helper()->create();
+        $form = $this->form();
+        unset($form['photos']['other']);
+
+        $this->actingAs($user)->put(route('profile.update'), $form)->assertSessionHasErrors('photos.other');
+        $this->actingAs($user)->put(route('profile.update'), $this->form(['parent_phone' => '']))->assertSessionHasErrors('parent_phone');
+        $this->actingAs($user)->put(route('profile.update'), $this->form(['parent_phone' => $user->phone]))->assertSessionHasErrors('parent_phone');
+        $this->actingAs($user)->put(route('profile.update'), $this->form(['parent_phone' => '0651111111']))->assertSessionHasErrors('parent_phone');
+        $this->actingAs($user)->put(route('profile.update'), $this->form(['leader_title' => 'king']))->assertSessionHasErrors('leader_title');
+        $this->assertNull($user->fresh()->helper);
+    }
+
+    public function test_households_see_all_three_photos_only_after_approval(): void
+    {
+        $helper = $this->helper(['letter_status' => 'pending']);
+        foreach ($helper->photos as $path) {
+            Storage::disk('local')->put($path, 'jpg');
+        }
+
+        $this->get(route('helpers.photo', [$helper, 'body']))->assertNotFound();
+        $helper->forceFill(['letter_status' => 'approved'])->save();
+        foreach (['face', 'body', 'other'] as $slot) {
+            $this->get(route('helpers.photo', [$helper, $slot]))->assertOk();
+        }
+        $this->get('/picha/'.$helper->id.'/letter')->assertNotFound();
     }
 
     public function test_phone_numbers_and_links_are_refused_in_the_description(): void
@@ -105,10 +147,17 @@ class HelperTest extends TestCase
         $admin = User::factory()->admin()->create();
         $helper = $this->helper(['letter_status' => 'pending', 'checked_at' => null]);
 
-        $this->actingAs($admin)->get(route('admin.helpers.index'))->assertOk()->assertSee('Neema Juma');
-        $this->actingAs($admin)->patch(route('admin.helpers.approve', $helper));
+        $this->actingAs($admin)->get(route('admin.helpers.index'))->assertOk()->assertSee(['Neema Juma', 'Ally Mussa', '0652222222']);
+        $this->actingAs($admin)->patch(route('admin.helpers.approve', $helper), ['letter_ok' => 1, 'leader_called' => 1])->assertSessionHasErrors('parent_called');
+        $this->assertSame('pending', $helper->fresh()->letter_status);
+
+        $this->actingAs($admin)->patch(route('admin.helpers.approve', $helper), ['letter_ok' => 1, 'leader_called' => 1, 'parent_called' => 1, 'check_note' => 'Mama amethibitisha']);
+        $helper->refresh();
+        $this->assertSame($admin->id, $helper->checked_by);
+        $this->assertNotNull($helper->parent_called_at);
         auth()->logout();
         $this->get(route('home'))->assertSee('Neema');
+        $this->get(route('helpers.show', $helper))->assertDontSee(['Mama amethibitisha', '0652222222']);
 
         $this->actingAs($admin)->patch(route('admin.helpers.reject', $helper), ['letter_note' => 'Haina muhuri']);
         $this->assertSame('rejected', $helper->fresh()->letter_status);
@@ -179,13 +228,51 @@ class HelperTest extends TestCase
     public function test_moving_or_a_new_letter_sends_the_profile_back_for_checking(): void
     {
         $helper = $this->helper();
-        $form = collect($this->form(['region' => 'Dar es Salaam', 'area' => 'Kinondoni']))->except('letter')->all();
+        $form = collect($this->form(['region' => 'Dar es Salaam', 'area' => 'Kinondoni']))->except(['letter', 'photos'])->all();
 
         $this->actingAs($helper->user)->put(route('profile.update'), ['about' => 'Mpya'] + $form);
         $this->assertSame('approved', $helper->fresh()->letter_status);
 
         $this->actingAs($helper->user)->put(route('profile.update'), ['area' => 'Ubungo'] + $form);
         $this->assertSame('pending', $helper->fresh()->letter_status);
+
+        $helper->forceFill(['letter_status' => 'approved'])->save();
+        $this->actingAs($helper->user)->put(route('profile.update'), ['area' => 'Ubungo', 'parent_phone' => '0653333333'] + $form);
+        $this->assertSame('pending', $helper->fresh()->letter_status);
+
+        $helper->forceFill(['letter_status' => 'approved'])->save();
+        $this->actingAs($helper->user)->put(route('profile.update'), ['area' => 'Ubungo', 'parent_phone' => '0653333333', 'photos' => ['body' => UploadedFile::fake()->image('mpya.jpg')]] + $form);
+        $this->assertSame('pending', $helper->fresh()->letter_status);
+    }
+
+    public function test_the_admin_is_warned_when_a_parent_number_is_shared(): void
+    {
+        $first = $this->helper(['letter_status' => 'pending']);
+        $this->helper(['letter_status' => 'pending']);
+
+        $this->actingAs(User::factory()->admin()->create())->get(route('admin.helpers.index'))
+            ->assertSee('Namba hii ya mzazi inatumika pia mara 1');
+        $this->assertSame(['0652222222' => 1], $this->get(route('admin.helpers.index'))->viewData('shared'));
+        $first->forceFill(['parent_phone' => '0659999999'])->save();
+        $this->assertSame([], $this->get(route('admin.helpers.index'))->viewData('shared'));
+    }
+
+    public function test_only_the_super_admin_adds_admins_and_nobody_touches_the_super_admin(): void
+    {
+        $super = User::factory()->admin()->create(['is_super' => true]);
+        $admin = User::factory()->admin()->create();
+        $household = User::factory()->create();
+        $helper = User::factory()->helper()->create();
+
+        $this->actingAs($admin)->patch(route('admin.users.admin', $household))->assertForbidden();
+        $this->actingAs($admin)->patch(route('admin.users.suspend', $super))->assertForbidden();
+        $this->actingAs($admin)->patch(route('admin.users.password', $super))->assertForbidden();
+        $this->actingAs($super)->patch(route('admin.users.admin', $helper))->assertForbidden();
+
+        $this->actingAs($super)->patch(route('admin.users.admin', $household));
+        $this->assertTrue($household->fresh()->is_admin);
+        $this->actingAs($super)->patch(route('admin.users.admin', $household));
+        $this->assertFalse($household->fresh()->is_admin);
     }
 
     public function test_reports_go_both_ways_but_only_between_people_who_met_here(): void

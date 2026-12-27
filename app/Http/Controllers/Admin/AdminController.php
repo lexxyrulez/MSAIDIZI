@@ -33,7 +33,7 @@ class AdminController extends Controller
 
     public function suspend(User $user): RedirectResponse
     {
-        abort_if($user->is_admin, 403);
+        $this->authorizeChange($user);
         $user->forceFill(['suspended_at' => $user->suspended_at ? null : now()])->save();
 
         return back()->with('status', $user->suspended_at ? __('The account is blocked.') : __('The account is open again.'));
@@ -44,10 +44,32 @@ class AdminController extends Controller
      */
     public function password(User $user): RedirectResponse
     {
-        abort_if($user->is_admin, 403);
+        $this->authorizeChange($user);
         $password = Str::lower(Str::random(8));
         $user->forceFill(['password' => $password, 'remember_token' => Str::random(60)])->save();
 
         return back()->with('new_password', ['name' => $user->name, 'phone' => $user->phone, 'password' => $password]);
+    }
+
+    /**
+     * Only the super admin adds or removes the admins who help check helpers.
+     */
+    public function admin(User $user): RedirectResponse
+    {
+        abort_unless($this->user()->is_super, 403);
+        abort_if($user->is_super || ! $user->isEmployer(), 403);
+        $user->forceFill(['is_admin' => ! $user->is_admin])->save();
+
+        return back()->with('status', $user->is_admin
+            ? __(':name can now check helpers.', ['name' => $user->name])
+            : __(':name is no longer an admin.', ['name' => $user->name]));
+    }
+
+    /**
+     * Nobody touches the super admin; only the super admin touches other admins.
+     */
+    private function authorizeChange(User $user): void
+    {
+        abort_if($user->is_super || ($user->is_admin && ! $this->user()->is_super), 403);
     }
 }

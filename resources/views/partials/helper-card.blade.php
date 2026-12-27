@@ -1,7 +1,7 @@
 <a class="listing-card" href="{{ route('helpers.show', $helper) }}">
     <span class="listing-photo">
-        @if ($helper->photo)
-            <img src="{{ route('helpers.photo', $helper) }}" alt="" loading="lazy">
+        @if ($helper->hasPhoto('face'))
+            <img src="{{ route('helpers.photo', [$helper, 'face']) }}" alt="" loading="lazy">
         @else
             <span class="no-photo">👩🏾</span>
         @endif

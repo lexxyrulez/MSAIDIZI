@@ -60,3 +60,21 @@ document.querySelectorAll('textarea[data-count]').forEach((area) => {
     area.addEventListener('input', show);
     show();
 });
+
+// Show the chosen photo in its box before the form is sent.
+document.querySelectorAll('.photo-slot input[type=file]').forEach((input) => {
+    input.addEventListener('change', () => {
+        const file = input.files && input.files[0];
+        if (!file || !file.type.startsWith('image/')) {
+            return;
+        }
+        const slot = input.closest('.photo-slot');
+        let image = slot.querySelector('img');
+        if (!image) {
+            image = document.createElement('img');
+            image.alt = '';
+            slot.querySelector('.photo-slot-empty')?.replaceWith(image);
+        }
+        image.src = URL.createObjectURL(file);
+    });
+});

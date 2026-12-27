@@ -30,5 +30,6 @@ Route::middleware('auth')->group(function () {
         Route::get('/', 'index')->name('index');
         Route::patch('/users/{user}/suspend', 'suspend')->name('users.suspend');
         Route::patch('/users/{user}/password', 'password')->name('users.password');
+        Route::patch('/users/{user}/admin', 'admin')->name('users.admin');
     });
 });

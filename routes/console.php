@@ -12,7 +12,7 @@ Artisan::command('app:admin {phone : Phone number of an account that is already 
         return 1;
     }
 
-    $user->forceFill(['is_admin' => true])->save();
+    $user->forceFill(['is_admin' => true, 'is_super' => true])->save();
     $this->info("{$user->name} is now the super admin.");
 
     return 0;

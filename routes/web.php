@@ -11,7 +11,7 @@ require __DIR__.'/account.php';
 
 Route::get('/', [HelperController::class, 'index'])->name('home');
 Route::get('/msaidizi/{helper}', [HelperController::class, 'show'])->name('helpers.show');
-Route::get('/picha/{helper}', [FileController::class, 'photo'])->name('helpers.photo');
+Route::get('/picha/{helper}/{slot?}', [FileController::class, 'photo'])->name('helpers.photo')->whereIn('slot', ['face', 'body', 'other']);
 
 Route::middleware('auth')->group(function () {
     Route::get('/dashboard', DashboardController::class)->name('dashboard');

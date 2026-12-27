@@ -24,6 +24,40 @@
                 <input type="file" name="letter" accept="image/*,application/pdf" @required(! $helper)>
                 <small class="muted">{{ __('A clear photo or a PDF. A new letter is checked again.') }}</small>
             </label>
+            <p class="muted small">{{ __('The leader who signed the letter. The admin will call to confirm that they know you.') }}</p>
+            <div class="form-row">
+                <x-field name="leader_name" :label="__('Leader\'s name')" :value="$helper?->leader_name" required maxlength="100" />
+                <x-pick name="leader_title" :label="__('Position')" :options="array_map(fn ($title) => __($title), \App\Models\Helper::LEADER_TITLES)" :value="$helper?->leader_title" :empty="__('Choose')" required />
+                <x-field name="leader_phone" type="tel" :label="__('Leader\'s phone number')" :value="$helper?->leader_phone" required />
+            </div>
+        </fieldset>
+
+        <fieldset class="field-group">
+            <legend>👪 {{ __('Your parent or guardian') }}</legend>
+            <p class="muted small">{{ __('The admin will call them to confirm who you are. Only the admin sees this.') }}</p>
+            <div class="form-row">
+                <x-field name="parent_name" :label="__('Full name')" :value="$helper?->parent_name" required maxlength="100" />
+                <x-pick name="parent_relation" :label="__('They are your')" :options="array_map(fn ($relation) => __($relation), \App\Models\Helper::RELATIONS)" :value="$helper?->parent_relation" :empty="__('Choose')" required />
+                <x-field name="parent_phone" type="tel" :label="__('Their phone number')" :value="$helper?->parent_phone" required />
+            </div>
+        </fieldset>
+
+        <fieldset class="field-group">
+            <legend>📷 {{ __('Three photos of you') }}</legend>
+            <p class="muted small">{{ __('All three are required. Households see them after the admin approves you. New photos are checked again.') }}</p>
+            <div class="photo-slots">
+                @foreach (\App\Models\Helper::PHOTOS as $slot => $label)
+                    <label class="upload-box photo-slot">
+                        @if ($helper?->hasPhoto($slot))
+                            <img src="{{ route('helpers.photo', [$helper, $slot]) }}" alt="">
+                        @else
+                            <span class="photo-slot-empty">{{ $loop->iteration }}</span>
+                        @endif
+                        <span>{{ __($label) }}</span>
+                        <input type="file" name="photos[{{ $slot }}]" accept="image/*" @required(! $helper?->hasPhoto($slot))>
+                    </label>
+                @endforeach
+            </div>
         </fieldset>
 
         <div class="form-row">
@@ -61,14 +95,8 @@
             <small class="muted" data-counter></small>
         </label>
 
-        <label class="upload-box">
-            <span>📷 {{ $helper?->photo ? __('Change your photo') : __('Add your photo') }}</span>
-            <input type="file" name="photo" accept="image/*">
-            <small class="muted">{{ __('Optional, but households call helpers with a clear photo more often.') }}</small>
-        </label>
-
         @if ($helper?->letter_status === 'approved')
-            <p class="muted small">{{ __('Changing your region, district or letter means the admin checks you again.') }}</p>
+            <p class="muted small">{{ __('Changing your place, letter, photos, leader or parent means the admin checks you again.') }}</p>
         @endif
         <button class="button button-primary button-wide" type="submit">{{ $helper ? __('Save changes') : __('Send for checking') }}</button>
     </form>

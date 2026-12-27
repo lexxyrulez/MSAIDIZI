@@ -754,7 +754,23 @@ body { background: radial-gradient(50rem 26rem at 100% -5%, rgb(15 118 110 / 8%)
 
 /* ---------- Msaidizi ---------- */
 .safety-list { margin: .35rem 0 0; padding-left: 1.1rem; display: grid; gap: .2rem; }
-.helper-photo { display: block; width: 100%; max-height: 26rem; object-fit: cover; border-radius: 12px; margin-bottom: 1rem; background: var(--brand-soft); }
+.helper-gallery { display: grid; grid-template-columns: 2fr 1fr; grid-template-rows: 1fr 1fr; gap: .4rem; margin-bottom: 1rem; height: min(26rem, 90vw); }
+.helper-gallery a { display: block; min-height: 0; overflow: hidden; border-radius: 12px; }
+.helper-gallery a:first-child { grid-row: span 2; }
+.helper-gallery img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 12px; background: var(--brand-soft); }
+.photo-slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; max-width: 30rem; }
+.photo-slot { position: relative; padding: .4rem; align-content: start; }
+.photo-slot input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.photo-slot:focus-within { outline: 3px solid var(--brand); outline-offset: 2px; }
+.photo-slot img, .photo-slot-empty { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 10px; background: var(--brand-soft); }
+.photo-slot-empty { display: grid; place-items: center; font-size: 2rem; font-weight: 800; color: var(--brand); }
+.photo-slot > span { font-size: .78rem; line-height: 1.25; }
+.admin-photos { display: flex; gap: .4rem; }
+.admin-photos img { width: 88px; height: 112px; object-fit: cover; border-radius: 10px; background: var(--brand-soft); }
+.check-people { margin: 0; }
+.check-steps { margin: 0 0 1rem; padding-left: 1.2rem; display: grid; gap: .2rem; }
+.check-form { gap: .45rem; padding: .8rem; border-radius: 12px; background: var(--brand-soft); }
+.check-form textarea { width: 100%; }
 .report-box { margin-top: .5rem; font-size: .9rem; }
 .report-box summary { cursor: pointer; color: var(--ink-soft); }
 .report-box[open] summary { margin-bottom: .6rem; }

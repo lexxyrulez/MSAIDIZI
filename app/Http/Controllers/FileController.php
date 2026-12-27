@@ -11,11 +11,11 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
  */
 class FileController extends Controller
 {
-    public function photo(Helper $helper): BinaryFileResponse
+    public function photo(Helper $helper, string $slot = 'face'): BinaryFileResponse
     {
-        abort_unless(filled($helper->photo) && ($helper->isListed() || $this->canSeePrivate($helper)), 404);
+        abort_unless($helper->hasPhoto($slot) && ($helper->isListed() || $this->canSeePrivate($helper)), 404);
 
-        return $this->send($helper->photo, 'public, max-age=86400');
+        return $this->send($helper->photos[$slot], 'public, max-age=86400');
     }
 
     /**

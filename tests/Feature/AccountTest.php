@@ -104,6 +104,7 @@ class AccountTest extends TestCase
 
         $this->artisan('app:admin', ['phone' => '255712345678'])->assertSuccessful();
         $this->assertTrue($user->fresh()->is_admin);
+        $this->assertTrue($user->fresh()->is_super);
         $this->artisan('app:admin', ['phone' => '0799999999'])->assertFailed();
     }
 }

@@ -16,6 +16,7 @@ return new class extends Migration
             $table->string('role', 10)->default('employer');
             $table->string('password');
             $table->boolean('is_admin')->default(false);
+            $table->boolean('is_super')->default(false);
             $table->timestamp('suspended_at')->nullable();
             $table->rememberToken();
             $table->timestamps();

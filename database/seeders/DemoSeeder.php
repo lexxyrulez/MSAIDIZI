@@ -28,8 +28,37 @@ class DemoSeeder extends Seeder
         foreach ($helpers as $index => [$name, $region, $area, $skills, $stay, $salary, $experience, $year]) {
             $user = User::create(['name' => $name, 'phone' => '070000000'.($index + 2), 'role' => 'helper', 'password' => 'demo1234']);
             $helper = new Helper(['birth_year' => $year, 'region' => $region, 'area' => $area, 'skills' => $skills, 'experience' => $experience, 'education' => 'primary', 'stay' => $stay, 'salary' => $salary, 'about' => 'Mimi ni mwaminifu na ninapenda kazi yangu.']);
-            $helper->forceFill(['letter' => 'letters/demo.pdf', 'letter_status' => 'approved', 'checked_at' => now()]);
+            $helper->fill([
+                'leader_name' => 'Ally Mussa', 'leader_title' => 'street_chair', 'leader_phone' => '0650000001',
+                'parent_name' => 'Mama '.explode(' ', $name)[0], 'parent_relation' => 'mother', 'parent_phone' => '06500001'.($index + 10),
+            ]);
+            $helper->forceFill([
+                'photos' => $this->photos($index), 'letter' => 'letters/demo.pdf', 'letter_status' => 'approved',
+                'leader_called_at' => now(), 'parent_called_at' => now(), 'checked_at' => now(),
+            ]);
             $user->helper()->save($helper);
         }
+    }
+
+    /**
+     * Plain coloured pictures stand in for real photos.
+     *
+     * @return array<string, string>
+     */
+    private function photos(int $index): array
+    {
+        $colours = [[15, 118, 110], [180, 83, 9], [79, 70, 229]];
+        $photos = [];
+        foreach (array_keys(Helper::PHOTOS) as $number => $slot) {
+            $image = imagecreatetruecolor(600, 800);
+            [$red, $green, $blue] = $colours[($index + $number) % 3];
+            imagefill($image, 0, 0, imagecolorallocate($image, $red, $green, $blue));
+            imagefilledellipse($image, 300, 300, 260, 300, imagecolorallocate($image, 240, 200, 160));
+            ob_start();
+            imagejpeg($image, null, 80);
+            Storage::disk('local')->put($photos[$slot] = "photos/demo-{$index}-{$slot}.jpg", (string) ob_get_clean());
+        }
+
+        return $photos;
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Helper;
+use App\Models\User;
 use App\Support\Upload;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -28,8 +29,13 @@ class ProfileController extends Controller
         abort_unless($user->isHelper(), 404);
         $helper = $user->helper ?? new Helper;
         $year = now()->year;
+        $request->merge([
+            'leader_phone' => User::normalisePhone($request->input('leader_phone')),
+            'parent_phone' => User::normalisePhone($request->input('parent_phone')),
+        ]);
+        $phone = ['required', 'regex:/^0[67]\d{8}$/', 'not_in:'.$user->phone];
 
-        $data = $request->validate([
+        $rules = [
             'birth_year' => ['required', 'integer', 'min:'.($year - 75), 'max:'.($year - Helper::MIN_AGE)],
             'region' => ['required', Rule::in(Helper::REGIONS)],
             'area' => ['required', 'string', 'max:100'],
@@ -40,25 +46,46 @@ class ProfileController extends Controller
             'stay' => ['required', Rule::in(array_keys(Helper::STAY))],
             'salary' => ['nullable', 'integer', 'min:0', 'max:5000000'],
             'about' => ['nullable', 'string', 'max:500'],
-            'photo' => ['nullable', 'image', 'max:8192'],
             'letter' => [$helper->exists ? 'nullable' : 'required', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:8192'],
-        ], [
+            'leader_name' => ['required', 'string', 'max:100'],
+            'leader_title' => ['required', Rule::in(array_keys(Helper::LEADER_TITLES))],
+            'leader_phone' => $phone,
+            'parent_name' => ['required', 'string', 'max:100'],
+            'parent_relation' => ['required', Rule::in(array_keys(Helper::RELATIONS))],
+            'parent_phone' => [...$phone, 'different:leader_phone'],
+        ];
+        foreach (array_keys(Helper::PHOTOS) as $slot) {
+            $rules["photos.{$slot}"] = [$helper->hasPhoto($slot) ? 'nullable' : 'required', 'image', 'max:8192'];
+        }
+
+        $data = $request->validate($rules, [
             'birth_year.max' => __('You must be at least :age years old to use this app.', ['age' => Helper::MIN_AGE]),
             'letter.required' => __('Upload the introduction letter from your street or village government.'),
+            'photos.*.required' => __('Add all three photos.'),
+            'leader_phone.not_in' => __('Give the number of your leader, not your own number.'),
+            'parent_phone.not_in' => __('Give the number of your parent or guardian, not your own number.'),
+            'parent_phone.different' => __('Your parent and your leader must have different numbers.'),
+            'leader_phone.regex' => __('Write a phone number like 0712 345 678.'),
+            'parent_phone.regex' => __('Write a phone number like 0712 345 678.'),
         ]);
 
         if (filled($data['about'] ?? null) && $this->hasContactDetails($data['about'])) {
             return back()->withErrors(['about' => __('Remove phone numbers and links. Households see your number through the app.')])->withInput();
         }
 
-        $placeChanged = $helper->exists && ($helper->region !== $data['region'] || $helper->area !== $data['area']);
-        $helper->fill(collect($data)->except(['photo', 'letter'])->all());
+        $helper->fill(collect($data)->except(['photos', 'letter'])->all());
         $helper->skills = array_values($data['skills']);
+        $detailsChanged = $helper->exists && $helper->isDirty(Helper::CHECKED_FIELDS);
 
-        if ($request->hasFile('photo')) {
-            Storage::disk('local')->delete(array_filter([$helper->photo]));
-            $helper->photo = Upload::photo($request->file('photo'));
+        $photos = $helper->photos ?? [];
+        foreach (array_keys(Helper::PHOTOS) as $slot) {
+            if ($request->hasFile("photos.{$slot}")) {
+                Storage::disk('local')->delete(array_filter([$photos[$slot] ?? null]));
+                $photos[$slot] = Upload::photo($request->file("photos.{$slot}"));
+            }
         }
+        $newPhotos = $photos !== ($helper->photos ?? []);
+        $helper->photos = $photos;
 
         $newLetter = $request->hasFile('letter');
         if ($newLetter) {
@@ -67,16 +94,19 @@ class ProfileController extends Controller
         }
 
         $wasNew = ! $helper->exists;
-        $recheck = $newLetter || $placeChanged;
+        $recheck = ! $wasNew && ($newLetter || $newPhotos || $detailsChanged);
         if ($recheck) {
-            $helper->forceFill(['letter_status' => 'pending', 'letter_note' => null, 'checked_at' => null]);
+            $helper->forceFill([
+                'letter_status' => 'pending', 'letter_note' => null, 'checked_at' => null, 'checked_by' => null,
+                'leader_called_at' => null, 'parent_called_at' => null,
+            ]);
         }
 
         $user->helper()->save($helper);
 
         return redirect()->route('dashboard')->with('status', match (true) {
-            $wasNew => __('Your profile is sent. The admin will check your letter soon.'),
-            $recheck => __('Saved. Your letter will be checked again before households see you.'),
+            $wasNew => __('Your profile is sent. The admin will call your leader and your parent, then approve you.'),
+            $recheck => __('Saved. The admin will check you again before households see you.'),
             default => __('Saved.'),
         });
     }

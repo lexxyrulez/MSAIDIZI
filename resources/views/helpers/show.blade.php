@@ -11,11 +11,15 @@
 
     <div class="listing-layout">
         <article class="card">
-            @if ($helper->photo)
-                <img class="helper-photo" src="{{ route('helpers.photo', $helper) }}" alt="{{ $helper->firstName() }}">
-            @endif
+            <div class="helper-gallery">
+                @foreach (array_keys(\App\Models\Helper::PHOTOS) as $slot)
+                    @if ($helper->hasPhoto($slot))
+                        <a href="{{ route('helpers.photo', [$helper, $slot]) }}" target="_blank"><img src="{{ route('helpers.photo', [$helper, $slot]) }}" alt="{{ $helper->firstName() }} {{ $loop->iteration }}" @if (! $loop->first) loading="lazy" @endif></a>
+                    @endif
+                @endforeach
+            </div>
             @if ($helper->letter_status === 'approved')
-                <p class="good-news">✅ {{ __('Her letter from the local government was checked on :date.', ['date' => $helper->checked_at?->format('d/m/Y')]) }}</p>
+                <p class="good-news">✅ {{ __('Checked on :date: her local government letter, a call to her street leader and a call to her family.', ['date' => $helper->checked_at?->format('d/m/Y')]) }}</p>
             @endif
             <dl class="details-list">
                 <dt>{{ __('Age') }}</dt><dd>{{ __(':age years', ['age' => $helper->age()]) }}</dd>
